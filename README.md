@@ -1,57 +1,23 @@
 # Wallpaper Studio
 
-The working-title storefront for original digital wallpaper packs. The first catalog direction is **phone + desktop**, with clear pack pricing and a secure purchase-to-download flow planned for the next phases.
-
-## Current app
-
-- Responsive home and catalog experience with search and device filters.
-- Product pages for the sample packs.
-- Add-to-bag prototype with a clear notice that payment is not connected yet.
-- Original SVG sample artwork in `public/art/` so the UI does not depend on remote image hosts.
-- Initial PostgreSQL schema in `db/001_schema.sql` for products, variants, prices, orders, payment events, and download grants.
-- Product, security, architecture, commercial-readiness, and launch notes in `docs/`.
-
-The artwork and prices are prototype content. Replace them with art you own or have written distribution rights for before accepting orders.
+A working-title project for an original digital wallpaper shop. The first product direction is phone + desktop wallpaper packs.
 
 ## Source bundle
 
-The complete project tree is also available as [`wallpaper-store-starter.zip`](https://github.com/seifelmahalawy/wallpaper-studio.github.io/blob/main/wallpaper-store-starter.zip). The archive preserves the app and documentation folders.
+Download [wallpaper-store-starter.zip](https://github.com/seifelmahalawy/wallpaper-studio.github.io/blob/main/wallpaper-store-starter.zip) and extract it to get the complete folder structure: the Next.js app, sample SVG artwork, PostgreSQL schema, and project notes.
 
-## Run locally
+## Prototype status
 
-Requirements: Node.js 20.9 or later and npm.
+- Responsive catalog, search, mood filters, product pages, and a demo bag.
+- Sample artwork and USD prices only. Checkout is not connected.
+- Stack: Next.js 16 App Router, TypeScript, and a PostgreSQL schema starter.
+- Requires Node.js 20.9 or later.
 
-```bash
+After extracting the archive, run:
+
+```sh
 npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`.
-
-```bash
-npm run build
-npm start
-```
-
-## Stack
-
-- Next.js 16 App Router
-- TypeScript
-- PostgreSQL schema started; runtime data access and migrations are the next backend step
-- Payment integration intentionally not connected in this prototype
-
-## Project notes
-
-- [Product brief](docs/product-brief.md)
-- [Architecture plan](docs/architecture.md)
-- [Security baseline](docs/security.md)
-- [Commercial readiness](docs/commercial-readiness.md)
-- [Launch roadmap](docs/roadmap.md)
-
-## Security and business rules
-
-- Only sell artwork the store owns or has a written license to distribute.
-- Never store card numbers or payment secrets in the app.
-- Keep original full-resolution files private; publish separate preview images.
-- Verify payment events on the server before granting access to downloads.
-- Keep secrets in environment variables and out of Git.
+The app starts at http://localhost:3000. Replace sample artwork and prices with content you own or have written distribution rights for before accepting orders.
