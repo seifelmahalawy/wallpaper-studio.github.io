@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AddToBagButton } from "@/components/add-to-bag-button";
+import { SiteHeader } from "@/components/site-header";
 import { formatUsd, getPack, packs } from "@/lib/products";
 
 export function generateStaticParams() {
@@ -15,13 +16,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   return (
     <main className="product-page page-wrap">
-      <header className="site-header">
-        <Link className="wordmark" href="/" aria-label="Wallpaper Studio home">
-          <span className="brand-mark">w.</span>
-          <span>wallpaper studio</span>
-        </Link>
-        <Link className="header-link" href="/#collections">All collections <span aria-hidden="true">↗</span></Link>
-      </header>
+      <SiteHeader mode="product" />
 
       <div className="product-detail">
         <div className={`detail-art art-frame ${pack.theme}`}>
@@ -33,8 +28,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <h1>{pack.name}</h1>
           <p className="detail-description">{pack.description}</p>
           <div className="detail-price">{formatUsd(pack.priceUsd)} <span>USD · prototype price</span></div>
-          <AddToBagButton productName={pack.name} />
-          <p className="prototype-notice">Prototype only. Checkout is not connected, and this sample art is not a live product.</p>
+          <AddToBagButton productName={pack.name} productSlug={pack.slug} />
+          <p className="prototype-notice">Checkout opens a secure Paddle payment form. Download links are delivered to the email used at checkout.</p>
           <div className="included-list">
             <h2>Pack includes</h2>
             <ul>{pack.included.map((item) => <li key={item}>{item}</li>)}</ul>

@@ -4,10 +4,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatUsd, packs, type WallpaperPack } from "@/lib/products";
+import { useCart } from "@/components/cart-provider";
+import { SiteHeader } from "@/components/site-header";
 
 type Filter = "All packs" | "Warm" | "Cool" | "Nature" | "Minimal";
 
-function ProductCard({ pack, onAdd }: { pack: WallpaperPack; onAdd: (name: string) => void }) {
+function ProductCard({ pack, onAdd, inBag }: { pack: WallpaperPack; onAdd: (slug: string) => void; inBag: boolean }) {
   return (
     <article className="product-card">
       <Link className={`card-art art-frame ${pack.theme}`} href={`/products/${pack.slug}`}>
@@ -24,7 +26,9 @@ function ProductCard({ pack, onAdd }: { pack: WallpaperPack; onAdd: (name: strin
       </div>
       <div className="card-bottom">
         <span>Phone + desktop</span>
-        <button type="button" className="add-small" onClick={() => onAdd(pack.name)} aria-label={`Add ${pack.name} to demo bag`}>Add +</button>
+        <button type="button" className="add-small" onClick={() => onAdd(pack.slug)} aria-label={inBag ? `${pack.name} is in your bag` : `Add ${pack.name} to your bag`}>
+          {inBag ? "In bag ✓" : "Add +"}
+        </button>
       </div>
     </article>
   );
@@ -33,9 +37,8 @@ function ProductCard({ pack, onAdd }: { pack: WallpaperPack; onAdd: (name: strin
 export function Storefront() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("All packs");
-  const [bag, setBag] = useState<string[]>([]);
-  const [bagOpen, setBagOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const { items, add } = useCart();
 
   const visiblePacks = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -46,41 +49,19 @@ export function Storefront() {
     });
   }, [filter, query]);
 
-  function addToBag(name: string) {
-    setBag((items) => [...items, name]);
-    setMessage(`${name} added to your demo bag.`);
+  function addToBag(slug: string) {
+    const pack = packs.find((item) => item.slug === slug);
+    if (!pack) return;
+    const alreadyInBag = items.some((item) => item.slug === slug);
+    add(slug);
+    setMessage(alreadyInBag ? `${pack.name} is already in your bag.` : `${pack.name} added to your bag.`);
     window.setTimeout(() => setMessage(""), 2600);
   }
 
   return (
     <main>
-      <div className="demo-banner">Prototype catalog · artwork and prices are samples</div>
-      <header className="site-header page-wrap">
-        <Link className="wordmark" href="/" aria-label="Wallpaper Studio home">
-          <span className="brand-mark">w.</span>
-          <span>wallpaper studio</span>
-        </Link>
-        <nav className="main-nav" aria-label="Main navigation">
-          <a href="#collections">Collections</a>
-          <a href="#about">Our approach</a>
-        </nav>
-        <button className="bag-button" type="button" onClick={() => setBagOpen((open) => !open)} aria-expanded={bagOpen} aria-controls="bag-panel">
-          Bag <span className="bag-count">{bag.length}</span>
-        </button>
-      </header>
-
-      {bagOpen && (
-        <aside className="bag-panel" id="bag-panel" aria-label="Demo bag">
-          <div className="bag-head"><h2>Your bag</h2><button type="button" className="close-button" onClick={() => setBagOpen(false)} aria-label="Close bag">×</button></div>
-          {bag.length === 0 ? <p className="bag-empty">Your bag is waiting for a little color.</p> : (
-            <>
-              <ul className="bag-list">{bag.map((name, index) => <li key={`${name}-${index}`}><span>{name}</span><span>Demo</span></li>)}</ul>
-              <button className="button button-dark checkout-button" type="button" disabled>Checkout is not connected yet</button>
-              <p className="bag-note">No payment will be taken in this prototype.</p>
-            </>
-          )}
-        </aside>
-      )}
+      <div className="demo-banner">First collection · phone + desktop digital packs</div>
+      <SiteHeader />
 
       <section className="hero page-wrap">
         <div className="hero-copy">
@@ -115,10 +96,10 @@ export function Storefront() {
           <label className="search-box"><span className="search-icon" aria-hidden="true">⌕</span><span className="sr-only">Search wallpaper packs</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search the collection" /></label>
         </div>
         <div className="product-grid">
-          {visiblePacks.map((pack) => <ProductCard key={pack.slug} pack={pack} onAdd={addToBag} />)}
+          {visiblePacks.map((pack) => <ProductCard key={pack.slug} pack={pack} onAdd={addToBag} inBag={items.some((item) => item.slug === pack.slug)} />)}
         </div>
         {visiblePacks.length === 0 && <p className="empty-results">No packs match that search. Try a color or mood.</p>}
-        <p className="catalog-footnote">Prices are sample USD list prices. Local currency display and checkout will be added after payment-provider eligibility is confirmed.</p>
+        <p className="catalog-footnote">All packs include phone and desktop sizes. Final currency and applicable tax are confirmed by secure checkout.</p>
       </section>
 
       <section className="manifesto" id="about">
@@ -134,7 +115,7 @@ export function Storefront() {
 
       <footer className="site-footer page-wrap">
         <Link className="wordmark" href="/" aria-label="Wallpaper Studio home"><span className="brand-mark">w.</span><span>wallpaper studio</span></Link>
-        <p>Prototype build · sample artwork and pricing · 2026</p>
+        <p>Original digital wallpaper packs for the screens you use every day.</p>
         <a href="#top" onClick={(event) => { event.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Back to top ↑</a>
       </footer>
       <div className="toast" role="status" aria-live="polite">{message}</div>

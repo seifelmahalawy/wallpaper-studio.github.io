@@ -1,57 +1,59 @@
 # Wallpaper Studio
 
-The working-title storefront for original digital wallpaper packs. The first catalog direction is **phone + desktop**, with clear pack pricing and a secure purchase-to-download flow planned for the next phases.
+A working-title storefront for original phone and desktop wallpaper packs.
 
-## Current app
+## Store flow
 
-- Responsive home and catalog experience with search and device filters.
-- Product pages for the sample packs.
-- Add-to-bag prototype with a clear notice that payment is not connected yet.
-- Original SVG sample artwork in `public/art/` so the UI does not depend on remote image hosts.
-- Initial PostgreSQL schema in `db/001_schema.sql` for products, variants, prices, orders, payment events, and download grants.
-- Product, security, architecture, commercial-readiness, and launch notes in `docs/`.
+- Shared guest cart persists in the browser and works across catalog and product pages.
+- The server validates every cart item against published PostgreSQL products, active Paddle prices, and ready private pack files.
+- Paddle Checkout collects customer and payment details. The application never stores card data.
+- A verified, idempotent Paddle webhook records completed purchases and creates download grants.
+- Download links are signed, expire after seven days, allow up to ten downloads, and redirect to short-lived signed URLs in private S3-compatible storage.
+- A PostgreSQL-backed email job sends download links through Resend and retries failures from a Vercel Cron Job.
+- Paddle handles localized checkout pricing and indirect tax as Merchant of Record.
 
-The artwork and prices are prototype content. Replace them with art you own or have written distribution rights for before accepting orders.
+## Important setup state
 
-## Source bundle
+The six sample products are seeded as drafts. Checkout refuses a product until its real Paddle price ID, private ZIP file, and published status are configured. The SVG previews and listed prices are starter content; replace them with the exact art, files, license, and prices you intend to sell. No provider credentials are committed to this repository.
 
-The complete project tree is also available as [`wallpaper-store-starter.zip`](https://github.com/seifelmahalawy/wallpaper-studio.github.io/blob/main/wallpaper-store-starter.zip). The archive preserves the app and documentation folders.
+## Stack
 
-## Run locally
+- Next.js App Router and TypeScript
+- PostgreSQL via `postgres`
+- Paddle Billing for checkout, tax handling, signed webhooks, and payment records
+- Private S3-compatible storage for original downloads
+- Resend for transactional download email
+- Vercel for the Next.js app and scheduled retry job
+
+## Local development
 
 Requirements: Node.js 20.9 or later and npm.
 
-```bash
+```sh
 npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3000`. For a working checkout, configure sandbox credentials and the PostgreSQL records described in [production setup](docs/production-setup.md). Without them, products remain non-purchasable.
 
-```bash
-npm run build
-npm start
+## Database
+
+Use a managed PostgreSQL database. Run migrations in order:
+
+```sh
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/001_schema.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/002_seed_catalog.sql
 ```
 
-## Stack
+## Deploy
 
-- Next.js 16 App Router
-- TypeScript
-- PostgreSQL schema started; runtime data access and migrations are the next backend step
-- Payment integration intentionally not connected in this prototype
+Import `seifelmahalawy/wallpaper-studio.github.io` into Vercel and follow the [payment and production setup guide](docs/production-setup.md). Start with Paddle sandbox credentials and a Vercel Preview deployment. Switch to live Paddle credentials only after Paddle approves the seller account and the real catalog.
 
 ## Project notes
 
 - [Product brief](docs/product-brief.md)
-- [Architecture plan](docs/architecture.md)
-- [Security baseline](docs/security.md)
+- [Architecture](docs/architecture.md)
+- [Security and launch gates](docs/security.md)
 - [Commercial readiness](docs/commercial-readiness.md)
-- [Launch roadmap](docs/roadmap.md)
-
-## Security and business rules
-
-- Only sell artwork the store owns or has a written license to distribute.
-- Never store card numbers or payment secrets in the app.
-- Keep original full-resolution files private; publish separate preview images.
-- Verify payment events on the server before granting access to downloads.
-- Keep secrets in environment variables and out of Git.
+- [Roadmap](docs/roadmap.md)
+- [Payments and production setup](docs/production-setup.md)

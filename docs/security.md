@@ -1,40 +1,30 @@
-# Security baseline
+# Security and launch gates
 
-This is a small digital store, but checkout, account access, admin tools, and private artwork need production-grade controls.
+## Implemented in this repository
 
-## Trust boundaries
+- Checkout accepts product slugs only. Prices and downloadable files come from PostgreSQL, and only published products with an active Paddle price and ready private file can proceed.
+- Checkout requests have strict item count, quantity, slug, duplicate-item, origin, and body-size checks. The API does not accept a client-supplied amount.
+- Paddle webhook signatures are verified against the unmodified request body. Completed orders are looked up from Paddle and tied to a server-created checkout session.
+- Payment event IDs, orders, order items, grants, and delivery jobs use unique database constraints so provider retries do not duplicate fulfillment records.
+- Download links use HMAC signatures and are checked against paid order state, expiry, revocation, and a database download limit. The object bucket stays private and redirect URLs expire quickly.
+- Delivery email jobs are stored in PostgreSQL and retried by a Vercel Cron route protected by `CRON_SECRET`. Secrets are read only on the server.
+- Common browser security headers are set in `next.config.ts`.
 
-- Browser to application API.
-- Application API to payment provider.
-- Payment provider webhook to application API.
-- Application API to database and private object storage.
-- Admin user to catalog and order management.
+## Required before accepting live payments
 
-## Required controls before launch
+- Complete Paddle seller and website review. Add only original or properly licensed artwork and complete product licenses.
+- Add a real support email, seller identity, privacy notice, terms/license, and refund policy. The current brand and product descriptions are working-title content.
+- Configure production database, backups, Paddle live credentials and webhook, private storage, Resend, and Vercel environment variables. Keep secrets out of GitHub and browser-visible variables.
+- Replace the sample SVG previews and draft catalog rows with final artwork and real phone/desktop ZIP files. Publish only products whose real assets and prices have been checked.
+- Add production monitoring and alerting for webhook failures, failed delivery jobs, database availability, and storage access. Set an explicit procedure for support and partial refunds.
+- Configure request rate limiting at the hosting edge for checkout and download endpoints. The app validates these requests but does not include a distributed rate limiter.
+- Use a Vercel plan or external scheduler that can call the delivery-job route every five minutes. Vercel Hobby only supports one run per day, which is too slow for normal fulfillment retries.
+- Review and tune a Content Security Policy for the deployed Next.js and Paddle Checkout origins before enabling it; a restrictive policy can break the payment SDK if actual Paddle assets are not allowed.
+- Run a dependency and deployment review before launch. This repository has not been independently audited.
 
-- Validate all input on the server; do not trust prices, totals, product status, or roles sent by the browser.
-- Verify webhook signatures using the raw request body and provider signing secret.
-- Make webhook processing idempotent using the provider event ID and database constraints.
-- Require strong authentication and MFA for admin access; apply least privilege and log sensitive admin actions.
-- Keep full-resolution assets private; authorize each download and use short-lived signed URLs.
-- Apply rate limits to login, checkout, coupon redemption, and download endpoints.
-- Use CSRF defenses for cookie-authenticated state changes, secure cookie settings, and restrictive CORS.
-- Encode output and use parameterized database queries; apply content security policy and security headers.
-- Store secrets in the deployment secret manager; rotate exposed credentials and never commit `.env` files.
-- Minimize personal data, define retention periods, and avoid storing payment card data.
-- Monitor payment, webhook, admin, and download failures; alert on unusual spikes.
-- Run dependency and secret scanning in CI and review changes before production deployment.
+## Operational notes
 
-## Abuse and business logic cases to test
-
-- Editing a client-side price or changing a product ID during checkout.
-- Replaying the same payment webhook or forging a payment-success redirect.
-- Guessing order IDs or reusing another customer's download URL.
-- Coupon reuse, expired coupons, currency mismatch, and negative or zero totals.
-- Download-link sharing, repeated retries, and attempts to fetch original files directly.
-- Admin privilege escalation, unsafe file upload, and stored cross-site scripting in product content.
-- Refund or dispute arriving after a download grant has been issued.
-
-## Launch gate
-
-Do not enable live checkout until payment confirmation, refund/dispute state changes, admin MFA, protected downloads, backups, and monitoring are implemented and reviewed.
+- A browser checkout success event is only UI feedback. Only a verified server webhook records paid status and creates downloads.
+- Full approved refunds and chargebacks revoke grants. Partial refunds require a manual decision in this version.
+- Customer email is stored for order fulfillment. The store needs a privacy notice that accurately explains its data and retention practices.
+- The email contains signed links that last seven days. Support can issue a replacement through a future admin workflow; currently this requires a controlled database operation and fresh email job.
