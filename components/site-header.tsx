@@ -45,6 +45,8 @@ export function SiteHeader({ mode = "home" }: { mode?: "home" | "product" }) {
     const container = document.getElementById("paypal-button-container");
     if (!open || !items.length || !sdkReady || !window.paypal || !container) return;
     let active = true;
+    setError("");
+    setBusy(false);
     const buttons = window.paypal.Buttons({
       style: { layout: "vertical", shape: "rect", label: "paypal" },
       createOrder: async () => {
@@ -60,7 +62,7 @@ export function SiteHeader({ mode = "home" }: { mode?: "home" | "product" }) {
           if (!response.ok || !result.orderId) throw new Error(result.error || "PayPal checkout could not start.");
           return result.orderId;
         } catch (cause) {
-          setError(cause instanceof Error ? cause.message : "PayPal checkout could not start.");
+          if (active) setError(cause instanceof Error ? cause.message : "PayPal checkout could not start.");
           throw cause;
         } finally {
           if (active) setBusy(false);
@@ -85,11 +87,13 @@ export function SiteHeader({ mode = "home" }: { mode?: "home" | "product" }) {
           if (active) setBusy(false);
         }
       },
-      onCancel: () => setBusy(false),
+      onCancel: () => { if (active) setBusy(false); },
       onError: (cause) => {
+        if (!active) return;
         console.error("PayPal Checkout error", cause);
         setBusy(false);
-        setError("PayPal checkout hit a problem. Please try again or contact the store.");
+        // PayPal also calls onError when our createOrder callback rejects.
+        setError((message) => message || "PayPal checkout hit a problem. Please try again or contact the store.");
       },
     });
     buttons.render(container).catch((cause) => {

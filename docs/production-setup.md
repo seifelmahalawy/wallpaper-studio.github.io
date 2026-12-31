@@ -91,6 +91,22 @@ Vercel limits Hobby to [personal or non-commercial use](https://vercel.com/legal
 
 ## 6. Sandbox purchase checklist
 
+### If PayPal opens and immediately closes
+
+In Vercel, open the project's Logs and filter for `POST /api/checkout`. Check the response status and the reference shown in the bag. For a new test database, follow sections 2 and 3 before retrying with just Sunroom Studies.
+
+| Signal | Check |
+| --- | --- |
+| 503 · C01 | The running deployment has no usable `DATABASE_URL` value. Save the pooled PostgreSQL URL under Production and redeploy. |
+| 503 · C02 | A table or column is missing. Check the connected database and schema before running the appropriate setup scripts in section 2. |
+| 503 · C03 | Another store-side error blocked checkout. Use the server log code to check connectivity, permissions and database constraints. |
+| 409 · Unavailable packs | Each selected pack needs a published product, an active USD PayPal price and an active, ready file. Remove unavailable packs or finish configuring them. |
+| 502 · Checkout preparation failed | Verify the PayPal environment, matching client IDs and secret. Check the server logs for API or order storage errors. |
+
+Payment confirmation is a separate step at `/api/paypal/capture`. If approval already happened, verify the order in PayPal before another attempt. Keep database URLs and PayPal secrets private.
+
+### Check a purchase
+
 - Use PayPal sandbox buyer and seller accounts; complete at least one purchase for each product.
 - Confirm the server captures only the expected amount and currency, records the payer email, and creates exactly one order.
 - Confirm the order email contains the right download links, and test invalid, expired, revoked, and over-limit links.

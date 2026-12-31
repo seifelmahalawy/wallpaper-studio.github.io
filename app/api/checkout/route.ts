@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { createPayPalOrder } from "@/lib/paypal";
+import { getPack } from "@/lib/products";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,6 +20,17 @@ type PurchaseRow = {
 
 function fail(status: number, error: string) {
   return NextResponse.json({ error }, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+function checkoutUnavailable(error: unknown) {
+  const code = error && typeof error === "object" && "code" in error && typeof error.code === "string"
+    ? error.code : "";
+  // Only return a support reference to the buyer. Connection errors can include credentials.
+  let reference = "C03";
+  if (!process.env.DATABASE_URL?.trim()) reference = "C01";
+  else if (code === "42P01" || code === "42703") reference = "C02";
+  console.error("Checkout route failed", { reference, code: /^[A-Z0-9_]{1,48}$/.test(code) ? code : "UNKNOWN" });
+  return fail(503, `The store can't start checkout right now. No payment was taken for this attempt. (${reference})`);
 }
 
 export async function POST(request: Request) {
@@ -69,7 +81,13 @@ export async function POST(request: Request) {
         AND p.status = 'published'
       FOR SHARE OF p, pr, pf`;
 
+    const bySlug = new Map(rows.map((row) => [row.slug, row]));
     if (rows.length !== slugs.length) {
+      const missing = slugs.filter((slug) => !bySlug.has(slug));
+      const names = missing.map((slug) => getPack(slug)?.name);
+      if (names.length && names.every(Boolean)) {
+        return fail(409, `Currently unavailable — ${names.join(", ")}. Remove unavailable packs to continue.`);
+      }
       return fail(409, "One or more packs are not ready to purchase yet.");
     }
     const currencies = new Set(rows.map((row) => row.currency));
@@ -77,7 +95,6 @@ export async function POST(request: Request) {
       return fail(409, "These packs do not share the store's configured checkout currency.");
     }
 
-    const bySlug = new Map(rows.map((row) => [row.slug, row]));
     const subtotalMinor = rows.reduce((sum, row) => sum + Number(row.amount_minor), 0);
     if (!Number.isSafeInteger(subtotalMinor) || subtotalMinor <= 0) return fail(409, "The selected prices are invalid.");
 
@@ -124,7 +141,6 @@ export async function POST(request: Request) {
       return fail(502, "PayPal checkout is temporarily unavailable. Please try again.");
     }
   } catch (error) {
-    console.error("Checkout route failed", error);
-    return fail(503, "The store is temporarily unavailable. Please try again later.");
+    return checkoutUnavailable(error);
   }
 }
