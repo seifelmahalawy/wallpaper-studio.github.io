@@ -25,6 +25,7 @@ export async function fulfillCompletedPayPalOrder(order: PayPalOrder) {
     throw new Error("PayPal order is missing its store reference or completed capture.");
   }
 
+  const captureId = capture.id;
   const currency = text(capture.amount.currency_code).toUpperCase();
   const paidMinor = parsePayPalAmount(capture.amount.value);
   const sql = getDb();
@@ -77,7 +78,7 @@ export async function fulfillCompletedPayPalOrder(order: PayPalOrder) {
         provider_order_id, provider_customer_id, currency,
         subtotal_minor, discount_minor, tax_minor, total_minor, status
       ) VALUES (
-        ${checkoutSessionId}::uuid, ${email}, 'paypal', ${capture.id},
+        ${checkoutSessionId}::uuid, ${email}, 'paypal', ${captureId},
         ${orderId}, ${payerId}, ${currency}, ${expectedTotal}, 0, 0, ${paidMinor}, 'paid'
       )
       RETURNING id::text, public_id::text`;
