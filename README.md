@@ -4,26 +4,27 @@ A working-title storefront for original phone and desktop wallpaper packs.
 
 ## Store flow
 
-- Shared guest cart persists in the browser and works across catalog and product pages.
-- The server validates every cart item against published PostgreSQL products, active Paddle prices, and ready private pack files.
-- Paddle Checkout collects customer and payment details. The application never stores card data.
-- A verified, idempotent Paddle webhook records completed purchases and creates download grants.
+- Shared guest cart persists in the browser across catalog and product pages.
+- The server validates cart slugs, published products, prices, and ready private files from PostgreSQL.
+- PayPal Checkout creates an order from server-owned prices. The server captures the payment and confirms it with PayPal before creating download grants.
+- A verified, idempotent PayPal webhook provides a second payment signal and handles capture refunds/reversals.
 - Download links are signed, expire after seven days, allow up to ten downloads, and redirect to short-lived signed URLs in private S3-compatible storage.
-- A PostgreSQL-backed email job sends download links through Resend and retries failures from a Vercel Cron Job.
-- Paddle handles localized checkout pricing and indirect tax as Merchant of Record.
+- A PostgreSQL-backed email job sends download links through Resend and retries failures from a protected Vercel scheduled route.
 
 ## Important setup state
 
-The six sample products are seeded as drafts. Checkout refuses a product until its real Paddle price ID, private ZIP file, and published status are configured. The SVG previews and listed prices are starter content; replace them with the exact art, files, license, and prices you intend to sell. No provider credentials are committed to this repository.
+The six sample products are seeded as drafts. Checkout refuses a product until its price, private ZIP file, and published status are configured. Replace the sample previews, descriptions, license text, and starter prices with the exact art and files you intend to sell. No payment credentials are committed to this repository.
+
+The integration uses PayPal Checkout API credentials from a REST app created under the same PayPal account as `paypal.me/Seif337`. The PayPal.Me link itself is not used to confirm orders automatically.
 
 ## Stack
 
 - Next.js App Router and TypeScript
 - PostgreSQL via `postgres`
-- Paddle Billing for checkout, tax handling, signed webhooks, and payment records
+- PayPal Checkout Orders v2 API and PayPal JavaScript SDK
 - Private S3-compatible storage for original downloads
 - Resend for transactional download email
-- Vercel for the Next.js app and scheduled retry job
+- Vercel or another Node.js-capable Next.js host
 
 ## Local development
 
@@ -34,20 +35,22 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. For a working checkout, configure sandbox credentials and the PostgreSQL records described in [production setup](docs/production-setup.md). Without them, products remain non-purchasable.
+Open `http://localhost:3000`. For working checkout, set PayPal sandbox credentials and configure the database records in [production setup](docs/production-setup.md). Without them, products remain non-purchasable.
 
 ## Database
 
-Use a managed PostgreSQL database. Run migrations in order:
+For a new database, run migrations in order:
 
 ```sh
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/001_schema.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/002_seed_catalog.sql
 ```
 
+If you already applied the earlier Paddle starter schema, run `db/003_paypal_provider.sql`, then run the seed file. Existing Paddle rows stay available for history; new checkouts use PayPal.
+
 ## Deploy
 
-Import `seifelmahalawy/wallpaper-studio.github.io` into Vercel and follow the [payment and production setup guide](docs/production-setup.md). Start with Paddle sandbox credentials and a Vercel Preview deployment. Switch to live Paddle credentials only after Paddle approves the seller account and the real catalog.
+Import `seifelmahalawy/wallpaper-studio.github.io` into Vercel and follow the [PayPal and production setup guide](docs/production-setup.md). Start with PayPal sandbox credentials and a Preview deployment. Switch to live credentials only after your PayPal account is verified, Banque Misr withdrawal is confirmed in your account, and the real catalog is ready.
 
 ## Project notes
 
@@ -56,4 +59,4 @@ Import `seifelmahalawy/wallpaper-studio.github.io` into Vercel and follow the [p
 - [Security and launch gates](docs/security.md)
 - [Commercial readiness](docs/commercial-readiness.md)
 - [Roadmap](docs/roadmap.md)
-- [Payments and production setup](docs/production-setup.md)
+- [PayPal and production setup](docs/production-setup.md)

@@ -16,7 +16,7 @@ export default function CheckoutCompletePage() {
       <section>
         <p className="eyebrow">Checkout complete</p>
         <h1>Thanks for your order.</h1>
-        <p>Paddle is confirming the payment. Your secure download links will arrive at the email address you used at checkout after confirmation.</p>
+        <p>We verify the payment with PayPal and email your secure download links after confirmation. If you completed payment and do not see the email, check spam or contact the store.</p>
         <p className="bag-note">If you do not see the email, check your spam folder or contact the store using the support address in the receipt.</p>
         <Link className="button button-dark" href="/">Back to the collection</Link>
       </section>

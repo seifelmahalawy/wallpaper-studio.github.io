@@ -1,38 +1,42 @@
-# Payments and production setup
+# PayPal and production setup
 
-This project has a guest cart, server-created Paddle transactions, signed payment webhooks, PostgreSQL order records, private file-download links, and a retryable delivery-email queue. It is deliberately fail-closed: a product cannot be purchased until its Paddle price, private pack file, and published status are all set in PostgreSQL.
+This project has a guest cart, server-created PayPal orders, server-side capture, verified PayPal webhooks, PostgreSQL order records, private file downloads, and a retryable delivery-email queue. It is deliberately fail-closed: a product cannot be purchased until its price, private pack file, and published status are set in PostgreSQL.
 
-## 1. Set up Paddle in sandbox
+## 1. Prepare the PayPal account
 
-Apply for a Paddle seller account and complete its business verification. Egypt is not listed in Paddle's current unsupported-seller list, but Paddle reviews stores and can request more information. Wallpaper packs fit Paddle's documented **Digital Goods** category, which includes digital artwork, posters, and graphics. The store cannot use live payments until Paddle approves the merchant account and website.
+Use a PayPal Business account that owns or is associated with `paypal.me/Seif337`. PayPal documents Egypt as supported for REST API payments with a Business account. PayPal.Me can receive Goods and Services payments on a Business account, but this store uses Checkout Orders API to connect each payment to the cart and automate fulfillment.
 
-1. Create a Paddle sandbox account and add each real wallpaper pack as a one-time product with a USD base price.
-2. Request/assign the Digital Goods taxable category if Paddle requires it for the store.
-3. Copy the price ID (`pri_...`) for each product.
-4. Add the Vercel domain to Paddle's approved websites and set its default payment page if Paddle asks for one.
-5. Create a webhook destination at `https://YOUR_DOMAIN/api/paddle/webhook` for `transaction.completed`, `adjustment.created`, and `adjustment.updated`. Save the destination's signing secret.
+1. Sign in to the [PayPal Developer Dashboard](https://developer.paypal.com/dashboard/) with the store's PayPal account.
+2. Create a REST app in Sandbox. Copy its client ID and secret.
+3. Create a webhook for `https://YOUR_DOMAIN/api/paypal/webhook` and subscribe to:
+   - `PAYMENT.CAPTURE.COMPLETED`
+   - `PAYMENT.CAPTURE.REFUNDED`
+   - `PAYMENT.CAPTURE.REVERSED`
+   - `CUSTOMER.DISPUTE.CREATED`
+   - `CUSTOMER.DISPUTE.RESOLVED`
+4. Copy the webhook ID. Use separate Sandbox and Live apps, credentials, and webhook IDs.
+5. Confirm the Business account can withdraw to Banque Misr. PayPal Egypt describes local-bank transfers but its public help page does not name Banque Misr. Check that exact bank inside the real PayPal Wallet or with PayPal support; do not infer eligibility from general Egypt support.
 
-Paddle can localize checkout prices and calculates/remits indirect taxes as Merchant of Record. The current catalog page shows the USD base price; Paddle displays the final localized checkout price and tax.
+The PayPal.Me URL is not required in checkout code. The Orders API credentials must belong to the account where the payment should arrive. Never send the REST app secret in chat or commit it to GitHub.
 
 ## 2. Set up PostgreSQL
 
-Create a managed PostgreSQL database, such as Neon, and use a pooled connection string for Vercel. Run these files in order using the provider's SQL console or `psql`:
+For a new managed PostgreSQL database, run:
 
 ```sh
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/001_schema.sql
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f db/002_seed_catalog.sql
 ```
 
-The seed creates all six catalog records as drafts. This intentionally prevents selling the placeholder artwork.
+If you already applied the earlier Paddle starter schema, run `db/003_paypal_provider.sql` first, then run `db/002_seed_catalog.sql`. Existing Paddle records remain available for history; new app purchases use PayPal.
 
-For each product, set the Paddle price ID and amount to match Paddle's USD base price, add the private ZIP file metadata, then publish the product. Example for `sunroom`:
+The seed creates six products as drafts. Update the PayPal price amount and the presentation price in `lib/products.ts` to the same USD amount. Then add the private file row and publish the product. Example for `sunroom`:
 
 ```sql
 UPDATE prices pr
-SET provider_price_id = 'pri_REPLACE_WITH_PADDLE_PRICE_ID',
-    amount_minor = 900
+SET amount_minor = 900
 FROM products p
-WHERE pr.product_id = p.id AND pr.provider = 'paddle' AND p.slug = 'sunroom';
+WHERE pr.product_id = p.id AND pr.provider = 'paypal' AND p.slug = 'sunroom';
 
 INSERT INTO product_files (product_id, object_key, file_name, ready)
 SELECT id, 'packs/sunroom-v1.zip', 'Sunroom-Studies.zip', true
@@ -42,61 +46,64 @@ UPDATE products SET status = 'published', updated_at = now()
 WHERE slug = 'sunroom';
 ```
 
-Repeat with the correct ID, amount, object key, and ZIP filename for each pack. Keep `status='draft'` until its files, license, price, and artwork are ready.
+Repeat with the final price, object key, filename, and pack contents for each product. Keep `status='draft'` until the art, files, price, and license are ready.
 
 ## 3. Set up private downloads
 
-Create a private S3-compatible bucket, such as Cloudflare R2. Do not enable public bucket access. Build one ZIP file per pack containing the phone and desktop wallpapers plus its license text. Upload each ZIP using the same object key that you entered in `product_files`.
+Create a private S3-compatible bucket, such as Cloudflare R2. Do not enable public bucket access. Build one ZIP per pack with phone and desktop wallpapers plus the relevant license text. Upload each ZIP using the same object key entered in `product_files`.
 
-The application checks the paid order, HMAC-protected link, expiry, revocation state, and download count before it redirects to a 60-second signed object URL. Links expire after seven days and permit up to ten downloads.
+The application checks the paid order, HMAC-protected link, expiry, revocation state, and download count before it redirects to a 60-second signed object URL. Download links expire after seven days and allow up to ten downloads.
 
 ## 4. Set up email delivery
 
-Verify a sending domain with Resend and create a sending-only API key. Set `STORE_FROM_EMAIL` to an address on that verified domain. The webhook writes a delivery job to PostgreSQL; Vercel tries it immediately after the webhook response and a scheduled job retries failures.
+Verify a sending domain with Resend and create a sending-only API key. Set `STORE_FROM_EMAIL` to an address on that verified domain. The payment handler writes a delivery job to PostgreSQL; the app tries it immediately after responding and a scheduled job retries failures.
 
 ## 5. Configure Vercel
 
-Import `seifelmahalawy/wallpaper-studio.github.io` into Vercel. Add these variables to **Preview** with sandbox credentials first, then add separate **Production** values when the store is approved:
+Import `seifelmahalawy/wallpaper-studio.github.io` into Vercel. Add separate Preview/Sandbox and Production/Live values:
 
-| Variable | Where it comes from |
+| Variable | Value |
 | --- | --- |
 | `DATABASE_URL` | Managed PostgreSQL pooled connection string |
-| `PADDLE_ENVIRONMENT` | `sandbox` during setup; `production` only after approval |
-| `PADDLE_API_KEY` | Paddle API key for the same environment |
-| `PADDLE_WEBHOOK_SECRET` | Signing secret for that environment's notification destination |
-| `NEXT_PUBLIC_PADDLE_ENVIRONMENT` | Must match the server environment |
-| `NEXT_PUBLIC_PADDLE_CLIENT_TOKEN` | Paddle client-side token for the same environment |
-| `NEXT_PUBLIC_SITE_URL` | Canonical HTTPS store URL, with no trailing slash |
+| `PAYPAL_ENVIRONMENT` | `sandbox` first; `live` only when ready |
+| `PAYPAL_CLIENT_ID` | PayPal REST app client ID for that environment |
+| `PAYPAL_CLIENT_SECRET` | Server-only REST app secret for that environment |
+| `PAYPAL_WEBHOOK_ID` | Webhook ID created for the deployed URL and environment |
+| `PAYPAL_MERCHANT_ID` | Optional expected merchant ID for account cross-checks |
+| `NEXT_PUBLIC_PAYPAL_CLIENT_ID` | Same environment's public client ID |
+| `NEXT_PUBLIC_SITE_URL` | Canonical HTTPS store URL with no trailing slash |
 | `S3_ENDPOINT_URL`, `S3_REGION`, `S3_BUCKET` | Private object-storage configuration |
 | `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Private object-storage credentials |
-| `DOWNLOAD_SIGNING_SECRET` | A new random secret of at least 32 characters |
+| `DOWNLOAD_SIGNING_SECRET` | New random secret of at least 32 characters |
 | `RESEND_API_KEY` | Resend sending-only API key |
 | `STORE_FROM_EMAIL` | Sender on the domain verified with Resend |
 | `CRON_SECRET` | New random header-safe secret, at least 16 characters |
 
-Keep secret variables server-side. Only the Paddle client token, Paddle environment, and public site URL use the `NEXT_PUBLIC_` prefix. After changing an environment variable, redeploy Vercel.
+Keep all secrets server-side. Only the PayPal client ID and public site URL use the `NEXT_PUBLIC_` prefix. After changing environment values, redeploy.
 
-The included five-minute delivery retry schedule needs a Vercel plan that allows schedules that frequent. Vercel Hobby supports at most one run per day, so use Pro/Enterprise for the included schedule or replace it with an external scheduler that calls the same `CRON_SECRET`-protected route. The webhook also makes an immediate best-effort send, but the scheduled retry is what recovers later failures.
+The included five-minute delivery retry schedule needs a Vercel plan that allows schedules at that frequency. Vercel Hobby supports at most one run per day; use Pro/Enterprise for the included cadence or replace it with an external scheduler that calls the same `CRON_SECRET`-protected route.
 
-## 6. Sandbox go-live checklist
+## 6. Sandbox purchase checklist
 
-- Complete one sandbox purchase using each product; confirm the order and exact currency/tax/total are recorded.
-- Confirm the customer receives one email with the right pack links.
-- Download a file, then confirm an expired, invalid, over-limit, refunded, or disputed link is rejected.
-- Send/replay a Paddle test webhook and confirm duplicate events do not create duplicate orders or email jobs.
-- Confirm `adjustment.created` and `adjustment.updated` refund events revoke grants for full approved refunds; review partial refunds manually.
-- Replace every sample preview and draft description with artwork and sales copy you own or are licensed to distribute.
-- Add your real store identity, support contact, privacy notice, license terms, and refund policy before asking Paddle to review the public site.
-- Review database backups, access controls, secret rotation, and Vercel logs before launch.
+- Use PayPal sandbox buyer and seller accounts; complete at least one purchase for each product.
+- Confirm the server captures only the expected amount and currency, records the payer email, and creates exactly one order.
+- Confirm the order email contains the right download links, and test invalid, expired, revoked, and over-limit links.
+- Replay a PayPal webhook and confirm duplicate events do not duplicate orders or delivery jobs.
+- Test a sandbox refund and confirm download grants are revoked.
+- Replace sample preview art and descriptions with original or licensed products; add real seller identity, support contact, privacy notice, license terms, and refund policy.
+- Confirm Banque Misr withdrawal eligibility and account fees in PayPal before relying on it.
+- Review database backups, access controls, secret rotation, monitoring, and Vercel logs.
 
 ## 7. Switch to live payments
 
-Only after seller and website approval: create/copy products and prices in Paddle live mode, update the product-price IDs in PostgreSQL, create a live webhook destination, set all Paddle variables to production credentials, and redeploy. Never reuse sandbox credentials or price IDs in Production.
+Only after PayPal account verification and sandbox acceptance: create a Live REST app, create the Live webhook, set the production variables to Live credentials, confirm the PayPal Business account is the intended recipient, redeploy, and make a low-value live purchase. Never reuse Sandbox credentials or webhook IDs in Production.
 
-## References
+## Official references
 
-- [Paddle supported countries](https://www.paddle.com/help/start/intro-to-paddle/which-countries-are-supported-by-paddle)
-- [Paddle digital product checkout and global pricing](https://developer.paddle.com/get-started/how-paddle-works/digital-products/)
-- [Paddle digital goods taxable category](https://www.paddle.com/help/start/intro-to-paddle/why-do-i-need-to-select-%27taxable-categories%27-for-my-products)
-- [Paddle webhook signature verification](https://developer.paddle.com/webhooks/about/signature-verification/)
+- [PayPal Egypt Business account](https://www.paypal.com/eg/business/open-business-account)
+- [PayPal REST API country support](https://developer.paypal.com/api/codes/country-region/)
+- [PayPal Orders API](https://developer.paypal.com/api/rest/integration/orders-api/)
+- [PayPal Checkout integration](https://developer.paypal.com/platforms/checkout/standard/integrate)
+- [PayPal webhook signature verification](https://developer.paypal.com/api/rest/webhooks/)
+- [PayPal Egypt bank withdrawals](https://securepayments.paypal.com/eg/cshelp/article/how-do-i-withdraw-money-to-my-bank-account-help394?locale.x=en_EG)
 - [Vercel Cron job authentication](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs)

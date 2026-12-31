@@ -18,18 +18,12 @@ CREATE TABLE products (
 CREATE TABLE prices (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   product_id BIGINT NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
-  provider TEXT NOT NULL CHECK (provider IN ('paddle')),
-  provider_price_id TEXT,
+  provider TEXT NOT NULL CHECK (provider = 'paypal'),
   currency CHAR(3) NOT NULL,
   amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
   active BOOLEAN NOT NULL DEFAULT true,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CHECK (provider_price_id IS NULL OR provider_price_id ~ '^pri_[a-z0-9]+$')
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-
-CREATE UNIQUE INDEX prices_provider_price_id_unique
-  ON prices (provider, provider_price_id)
-  WHERE provider_price_id IS NOT NULL;
 
 CREATE UNIQUE INDEX prices_one_active_per_product_provider
   ON prices (product_id, provider)
@@ -52,7 +46,7 @@ CREATE UNIQUE INDEX product_files_one_active_file
 
 CREATE TABLE checkout_sessions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  provider TEXT NOT NULL DEFAULT 'paddle' CHECK (provider = 'paddle'),
+  provider TEXT NOT NULL DEFAULT 'paypal' CHECK (provider = 'paypal'),
   provider_transaction_id TEXT UNIQUE,
   status TEXT NOT NULL DEFAULT 'creating'
     CHECK (status IN ('creating', 'pending', 'completed', 'failed', 'expired')),
@@ -60,7 +54,7 @@ CREATE TABLE checkout_sessions (
   subtotal_minor BIGINT NOT NULL CHECK (subtotal_minor >= 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   expires_at TIMESTAMPTZ NOT NULL DEFAULT (now() + interval '2 hours'),
-  CHECK (provider_transaction_id IS NULL OR provider_transaction_id ~ '^txn_[a-z0-9]+$')
+  CHECK (provider_transaction_id IS NULL OR length(provider_transaction_id) BETWEEN 8 AND 128)
 );
 
 CREATE TABLE checkout_session_items (
@@ -71,7 +65,6 @@ CREATE TABLE checkout_session_items (
   license_snapshot TEXT NOT NULL,
   object_key_snapshot TEXT NOT NULL,
   file_name_snapshot TEXT NOT NULL,
-  provider_price_id_snapshot TEXT NOT NULL,
   quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 10),
   unit_amount_minor BIGINT NOT NULL CHECK (unit_amount_minor > 0),
   currency CHAR(3) NOT NULL,
@@ -84,8 +77,9 @@ CREATE TABLE orders (
   public_id UUID NOT NULL UNIQUE DEFAULT gen_random_uuid(),
   checkout_session_id UUID NOT NULL UNIQUE REFERENCES checkout_sessions(id) ON DELETE RESTRICT,
   customer_email TEXT,
-  provider TEXT NOT NULL DEFAULT 'paddle' CHECK (provider = 'paddle'),
+  provider TEXT NOT NULL DEFAULT 'paypal' CHECK (provider = 'paypal'),
   provider_transaction_id TEXT NOT NULL UNIQUE,
+  provider_order_id TEXT,
   provider_customer_id TEXT,
   currency CHAR(3) NOT NULL,
   subtotal_minor BIGINT NOT NULL CHECK (subtotal_minor >= 0),
@@ -104,6 +98,10 @@ CREATE TABLE orders (
 CREATE INDEX orders_customer_email_created_at
   ON orders (lower(customer_email), created_at DESC)
   WHERE customer_email IS NOT NULL;
+
+CREATE UNIQUE INDEX orders_provider_order_id_unique
+  ON orders (provider_order_id)
+  WHERE provider_order_id IS NOT NULL;
 
 CREATE TABLE order_items (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -125,7 +123,7 @@ CREATE INDEX order_items_order_id ON order_items (order_id);
 
 CREATE TABLE payment_events (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  provider TEXT NOT NULL CHECK (provider = 'paddle'),
+  provider TEXT NOT NULL CHECK (provider = 'paypal'),
   provider_event_id TEXT NOT NULL,
   event_type TEXT NOT NULL,
   processed_at TIMESTAMPTZ,

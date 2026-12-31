@@ -1,28 +1,27 @@
 # Commercial readiness
 
-Provider notes checked on December 31, 2026. These are a shortlist for follow-up, not an approval to launch with any provider.
+## PayPal and Egypt
 
-## Payment-provider notes
+- PayPal's developer country list includes Egypt for REST API payments when the seller has a Business account. This supports using PayPal Checkout API for this store, subject to account setup and PayPal's review.
+- PayPal.Me is a payment link. PayPal's Egypt documentation says Business accounts can accept Goods and Services payments through it. A PayPal.Me link is not the app's automated cart checkout; the store uses PayPal Checkout Orders API so each payment has an order ID, server-side capture, and webhook events.
+- PayPal Egypt documents withdrawals to eligible local bank accounts, but the public documentation does not name Banque Misr. Confirm Banque Misr's eligibility by linking it in the actual PayPal Wallet or with PayPal support before relying on it for payouts. PayPal notes that availability and timing can differ by market and bank.
+- PayPal handles payment processing; the store owner still needs to handle their own business, consumer, privacy, licensing, and tax obligations. Confirm taxes and payout fees for the seller's exact account and customer markets.
 
-- **Lemon Squeezy:** its official migration page says it will stop processing transactions on March 31, 2027. Do not build the store around it as the long-term provider.
-- **Paddle:** its seller-support page says it works with software businesses worldwide except for listed unsupported countries; Egypt is not on that exclusion list. Confirm directly that a digital wallpaper shop qualifies, that payout onboarding works for the business, and that the provider supports the exact checkout and fulfillment model.
-- **Stripe:** its global availability page lists the countries where direct Stripe accounts are supported. Egypt is not listed there, so do not assume an Egypt-based seller can open a standard Stripe account. Check any separate product's eligibility with Stripe before implementation.
-- **PayPal Egypt:** PayPal's Egypt business page describes business-account onboarding and lists business registration and bank details among the required information. Confirm that its current checkout product meets the store's buyer-country, payout, refund, and tax requirements.
+## Before going live
 
-## Decision checklist
-
-Before accepting a provider, get clear answers to these questions:
-
-1. Can this Egypt-based business sell original digital wallpapers through the service?
-2. Which countries and payment methods can customers use?
-3. Who is the merchant of record, and who calculates, collects, files, and remits indirect taxes?
-4. What are the payout methods, payout currencies, fees, reserves, and dispute rules?
-5. Can the service send signed webhooks and support refunds and disputes?
-6. Does the service deliver files, or must this app implement the entire download flow?
+1. Use a PayPal Business account and create REST app credentials while signed into the same account associated with `paypal.me/Seif337`.
+2. Confirm the account can receive Goods and Services payments and link/withdraw to Banque Misr.
+3. Complete identity and business details requested by PayPal.
+4. Create a webhook for the deployed PayPal REST app and subscribe to capture completed, refund, reversal, and dispute events.
+5. Replace all sample products with original artwork, final pack ZIPs, licenses, support contact, privacy notice, terms, and refund policy.
+6. Run sandbox orders and verify capture, email delivery, downloads, refunds, and duplicate webhook behavior before switching to live credentials.
 
 ## Official references
 
-- [Lemon Squeezy migration notice](https://docs.lemonsqueezy.com/migration)
-- [Paddle supported seller countries](https://www.paddle.com/help/start/intro-to-paddle/which-countries-are-supported-by-paddle)
-- [Stripe global availability](https://stripe.com/global)
-- [PayPal Egypt business account](https://www.paypal.com/eg/business/open-business-account)
+- [PayPal Egypt Business account](https://www.paypal.com/eg/business/open-business-account)
+- [PayPal REST API country support](https://developer.paypal.com/api/codes/country-region/)
+- [What is PayPal.Me?](https://www.paypal.com/eg/cshelp/article/what-is-paypalme-help432?locale.x=en_EG)
+- [PayPal Egypt bank withdrawals](https://securepayments.paypal.com/eg/cshelp/article/how-do-i-withdraw-money-to-my-bank-account-help394?locale.x=en_EG)
+- [PayPal Checkout Orders API](https://developer.paypal.com/api/rest/integration/orders-api/)
+- [PayPal webhooks](https://developer.paypal.com/api/rest/webhooks/)
+- [PayPal payment links webhook limitations](https://developer.paypal.com/payment-links-buttons/webhooks/)

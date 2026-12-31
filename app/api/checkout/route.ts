@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
-import { createPaddleTransaction } from "@/lib/paddle";
+import { createPayPalOrder } from "@/lib/paypal";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +13,6 @@ type PurchaseRow = {
   license_code: string;
   object_key: string;
   file_name: string;
-  provider_price_id: string;
   currency: string;
   amount_minor: string;
 };
@@ -61,24 +60,22 @@ export async function POST(request: Request) {
     const slugs = [...items.keys()];
     const rows = await sql<PurchaseRow[]>`
       SELECT p.id::text, p.slug, p.title, p.license_code,
-             pf.object_key, pf.file_name, pr.provider_price_id,
+             pf.object_key, pf.file_name,
              pr.currency, pr.amount_minor::text
       FROM products p
-      JOIN prices pr ON pr.product_id = p.id AND pr.provider = 'paddle' AND pr.active = true
+      JOIN prices pr ON pr.product_id = p.id AND pr.provider = 'paypal' AND pr.active = true
       JOIN product_files pf ON pf.product_id = p.id AND pf.active = true AND pf.ready = true
       WHERE p.slug = ANY(${slugs})
         AND p.status = 'published'
-        AND pr.provider_price_id IS NOT NULL
       FOR SHARE OF p, pr, pf`;
 
     if (rows.length !== slugs.length) {
       return fail(409, "One or more packs are not ready to purchase yet.");
     }
-    if (rows.some((row) => !/^pri_[a-z0-9]+$/.test(row.provider_price_id))) {
-      return fail(503, "The store's payment catalog is not ready.");
-    }
     const currencies = new Set(rows.map((row) => row.currency));
-    if (currencies.size !== 1) return fail(409, "The selected packs cannot be combined into one checkout.");
+    if (currencies.size !== 1 || rows[0].currency.trim().toUpperCase() !== "USD") {
+      return fail(409, "These packs do not share the store's configured checkout currency.");
+    }
 
     const bySlug = new Map(rows.map((row) => [row.slug, row]));
     const subtotalMinor = rows.reduce((sum, row) => sum + Number(row.amount_minor), 0);
@@ -94,30 +91,37 @@ export async function POST(request: Request) {
         await tx`
           INSERT INTO checkout_session_items (
             checkout_session_id, product_id, product_title_snapshot,
-            license_snapshot, object_key_snapshot, file_name_snapshot, provider_price_id_snapshot,
+            license_snapshot, object_key_snapshot, file_name_snapshot,
             quantity, unit_amount_minor, currency
           ) VALUES (
             ${session.id}::uuid, ${row.id}, ${row.title}, ${row.license_code},
-            ${row.object_key}, ${row.file_name}, ${row.provider_price_id}, 1, ${row.amount_minor}, ${row.currency}
+            ${row.object_key}, ${row.file_name}, 1, ${row.amount_minor}, ${row.currency}
           )`;
       }
       return session.id;
     });
 
     try {
-      const transactionId = await createPaddleTransaction(
-        rows.map((row) => ({ priceId: row.provider_price_id, quantity: 1 })),
-        sessionId,
-      );
+      const orderId = await createPayPalOrder({
+        checkoutSessionId: sessionId,
+        currency: rows[0].currency,
+        items: rows.map((row) => ({
+          slug: row.slug,
+          title: row.title,
+          quantity: 1,
+          unitAmountMinor: Number(row.amount_minor),
+        })),
+        totalMinor: subtotalMinor,
+      });
       await sql`
         UPDATE checkout_sessions
-        SET provider_transaction_id = ${transactionId}, status = 'pending'
+        SET provider = 'paypal', provider_transaction_id = ${orderId}, status = 'pending'
         WHERE id = ${sessionId}::uuid`;
-      return NextResponse.json({ transactionId }, { headers: { "Cache-Control": "no-store" } });
+      return NextResponse.json({ orderId }, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       await sql`UPDATE checkout_sessions SET status = 'failed' WHERE id = ${sessionId}::uuid`;
       console.error("Checkout preparation failed", error);
-      return fail(502, "Secure checkout is temporarily unavailable. Please try again.");
+      return fail(502, "PayPal checkout is temporarily unavailable. Please try again.");
     }
   } catch (error) {
     console.error("Checkout route failed", error);

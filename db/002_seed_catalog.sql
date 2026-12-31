@@ -1,5 +1,5 @@
 -- Seeds the six sample catalog records as drafts. They cannot be purchased until
--- a real pack ZIP is uploaded, a Paddle price is connected, and the product is published.
+-- a real pack ZIP is uploaded, PayPal pricing is configured, and the product is published.
 
 INSERT INTO products (slug, title, description, status, license_code)
 VALUES
@@ -15,7 +15,7 @@ ON CONFLICT (slug) DO UPDATE
       updated_at = now();
 
 INSERT INTO prices (product_id, provider, currency, amount_minor)
-SELECT p.id, 'paddle', 'USD', v.amount_minor
+SELECT p.id, 'paypal', 'USD', v.amount_minor
 FROM (VALUES
   ('sunroom', 900),
   ('blue-hour', 1100),
@@ -27,5 +27,5 @@ FROM (VALUES
 JOIN products p ON p.slug = v.slug
 WHERE NOT EXISTS (
   SELECT 1 FROM prices existing
-  WHERE existing.product_id = p.id AND existing.provider = 'paddle' AND existing.active = true
+  WHERE existing.product_id = p.id AND existing.provider = 'paypal' AND existing.active = true
 );

@@ -29,7 +29,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           <p className="detail-description">{pack.description}</p>
           <div className="detail-price">{formatUsd(pack.priceUsd)} <span>USD · prototype price</span></div>
           <AddToBagButton productName={pack.name} productSlug={pack.slug} />
-          <p className="prototype-notice">Checkout opens a secure Paddle payment form. Download links are delivered to the email used at checkout.</p>
+          <p className="prototype-notice">Checkout opens PayPal’s secure payment flow. Download links are delivered to the email used at checkout after payment confirmation.</p>
           <div className="included-list">
             <h2>Pack includes</h2>
             <ul>{pack.included.map((item) => <li key={item}>{item}</li>)}</ul>
