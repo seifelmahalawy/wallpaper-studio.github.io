@@ -60,7 +60,7 @@ Verify a sending domain with Resend and create a sending-only API key. Set `STOR
 
 ## 5. Configure Vercel
 
-Import `seifelmahalawy/wallpaper-studio.github.io` into Vercel. Add separate Preview/Sandbox and Production/Live values:
+Import `seifelmahalawy/wallpaper-studio.github.io` into Vercel. Keep PayPal in sandbox mode for personal demos, including deployments from `main`. Configure each environment separately.
 
 | Variable | Value |
 | --- | --- |
@@ -81,7 +81,13 @@ Import `seifelmahalawy/wallpaper-studio.github.io` into Vercel. Add separate Pre
 
 Keep all secrets server-side. Only the PayPal client ID and public site URL use the `NEXT_PUBLIC_` prefix. After changing environment values, redeploy.
 
-The included five-minute delivery retry schedule needs a Vercel plan that allows schedules at that frequency. Vercel Hobby supports at most one run per day; use Pro/Enterprise for the included cadence or replace it with an external scheduler that calls the same `CRON_SECRET`-protected route.
+### Download email retries
+
+Both PayPal confirmation routes prioritize the newly paid order for an immediate email attempt. In production, `vercel.json` also schedules `GET /api/jobs/deliver-orders` once daily with `0 0 * * *`. On Hobby it can run any time during the 00:00 UTC hour. A failed email can wait until the next day's run or longer if there is a backlog. Each run handles up to 20 due jobs.
+
+Set `CRON_SECRET` in Vercel's Production environment and redeploy. Vercel sends it as a bearer token. The route returns 401 if the secret is missing or incorrect. Check the job in the project's Cron Jobs settings after deployment.
+
+Vercel limits Hobby to [personal or non-commercial use](https://vercel.com/legal/terms). Before taking live payments, choose hosting that permits commercial sales. For faster recovery on a plan supporting frequent cron jobs, change the schedule to `*/5 * * * *` and redeploy.
 
 ## 6. Sandbox purchase checklist
 

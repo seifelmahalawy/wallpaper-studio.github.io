@@ -58,9 +58,9 @@ export async function POST(request: Request) {
       const orderId = text(resource.order_id ?? related?.order_id);
       if (!orderId) return NextResponse.json({ error: "Capture event is missing its PayPal order ID." }, { status: 422 });
       const order = await getPayPalOrder(orderId);
-      await fulfillCompletedPayPalOrder(order);
+      const fulfilled = await fulfillCompletedPayPalOrder(order);
       after(async () => {
-        try { await processDeliveryEmailJobs(1); }
+        try { await processDeliveryEmailJobs(1, fulfilled.publicId); }
         catch (error) { console.error("Post-response PayPal webhook delivery attempt failed", error); }
       });
     } else if (eventType === "PAYMENT.CAPTURE.REFUNDED" || eventType === "PAYMENT.CAPTURE.REVERSED") {

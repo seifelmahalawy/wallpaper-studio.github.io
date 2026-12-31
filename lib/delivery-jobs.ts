@@ -9,7 +9,7 @@ type ClaimedJob = {
   attempt_count: number;
 };
 
-export async function processDeliveryEmailJobs(limit = 10) {
+export async function processDeliveryEmailJobs(limit = 10, priorityOrderId: string | null = null) {
   const safeLimit = Math.max(1, Math.min(Math.floor(limit), 50));
   const sql = getDb();
   const jobs = await sql.begin(async (tx) => {
@@ -25,7 +25,8 @@ export async function processDeliveryEmailJobs(limit = 10) {
           (j.status = 'pending' AND j.next_attempt_at <= now())
           OR (j.status = 'sending' AND j.locked_at < now() - interval '10 minutes')
         )
-      ORDER BY j.next_attempt_at, j.id
+      ORDER BY CASE WHEN o.public_id = ${priorityOrderId}::uuid THEN 0 ELSE 1 END,
+               j.next_attempt_at, j.id
       FOR UPDATE OF j SKIP LOCKED
       LIMIT ${safeLimit}`;
     const claimed: ClaimedJob[] = [];

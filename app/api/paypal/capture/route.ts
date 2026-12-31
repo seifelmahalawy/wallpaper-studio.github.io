@@ -47,7 +47,7 @@ export async function POST(request: Request) {
     }
     const fulfilled = await fulfillCompletedPayPalOrder(order);
     after(async () => {
-      try { await processDeliveryEmailJobs(1); }
+      try { await processDeliveryEmailJobs(1, fulfilled.publicId); }
       catch (error) { console.error("Post-response PayPal delivery attempt failed", error); }
     });
     return NextResponse.json({ completed: true, alreadyFulfilled: fulfilled.alreadyFulfilled }, { headers: { "Cache-Control": "no-store" } });
