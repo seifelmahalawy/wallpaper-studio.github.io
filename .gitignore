@@ -1,0 +1,21 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies and build outputs
+node_modules/
+dist/
+build/
+.next/
+coverage/
+
+# Local/editor artifacts
+.DS_Store
+.idea/
+.vscode/
+*.log
+
+# Local tooling and exported project bundles
+.codex/
+*.zip

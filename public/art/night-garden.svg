@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
+  <defs><linearGradient id="forest" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#142c29"/><stop offset="1" stop-color="#253c35"/></linearGradient><radialGradient id="moon"><stop stop-color="#d1c095" stop-opacity=".38"/><stop offset="1" stop-color="#d1c095" stop-opacity="0"/></radialGradient></defs>
+  <rect width="1200" height="900" fill="url(#forest)"/><circle cx="800" cy="330" r="300" fill="url(#moon)"/>
+  <circle cx="800" cy="330" r="78" fill="#d1c095" opacity=".88"/>
+  <g fill="#527c68" stroke="#91a37c" stroke-width="3">
+    <path d="M540 820C485 600 495 300 685 135c85 220 60 470-145 685Z"/>
+    <path d="M670 848C630 625 750 350 1010 285c-6 240-130 450-340 563Z"/>
+    <path d="M355 836C210 630 170 410 300 245c165 160 230 360 55 591Z"/>
+  </g>
+  <g fill="none" stroke="#bdd0a6" stroke-width="5" opacity=".8"><path d="M540 820Q580 440 685 135M670 848Q800 500 1010 285M355 836Q330 520 300 245"/><path d="m570 610-155-85m177-60 120-85m-70 307 200-148m-25-42 145-30m-580 98-125-115"/></g>
+  <g fill="#d1c095"><circle cx="140" cy="145" r="3"/><circle cx="1080" cy="120" r="3"/><circle cx="1000" cy="735" r="2"/><circle cx="215" cy="330" r="2"/></g>
+</svg>
